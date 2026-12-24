@@ -84,30 +84,31 @@ def check_if_song_is_downloaded(song_name: str, output_path: str) -> bool:
 
 
 def get_playlist_urls(url: str) -> list:
-    """Returns the URL of every song in a YouTube playlist"""
+    """
+    Returns the URL of every song in a YouTube playlist.
+    Raises ValueError with a readable message, so the CLI and the UI can each show it their own way.
+    """
     playlist = Playlist(url)
 
     try:
         playlist_id = playlist.playlist_id
     except KeyError:
         # The link has no "list=" part, so it isn't a playlist
-        print(f"Error: '{url}' is not a playlist link (it has no 'list=' in it).")
-        raise SystemExit(1)
+        raise ValueError(f"'{url}' is not a playlist link (it has no 'list=' in it).")
 
     try:
         urls = list(playlist.video_urls)
     except URLError as e:
-        print(f"Error: could not load playlist '{playlist_id}': {e}")
-        raise SystemExit(1)
+        raise ValueError(f"Could not load playlist '{playlist_id}': {e}")
 
     if len(urls) == 0:
-        print("No songs found. The playlist may be empty, private, or an auto-generated radio mix.")
-        raise SystemExit(1)
+        raise ValueError("No songs found. The playlist may be empty, private, or an auto-generated radio mix.")
 
     return urls
 
 
-def download_single_song(url: str, process: psutil.Process, output_path: str) -> None:
+def download_single_song(url: str, process: psutil.Process, output_path: str) -> str:
+    """Downloads one song and returns "downloaded" or "skipped". Raises an exception if it fails."""
     start_time = time.perf_counter()
     yt = YouTube(url)
     video_title = yt.title
@@ -115,7 +116,7 @@ def download_single_song(url: str, process: psutil.Process, output_path: str) ->
     if check_if_song_is_downloaded(video_title, output_path=output_path):
         logging.info(f"Skipping {video_title}")
         print(f"Skipping '{video_title}', because it's already downloaded.")
-        return
+        return "skipped"
 
     print(f'Downloading {shorten_song_name(song_name=video_title)}')
 
@@ -145,6 +146,7 @@ def download_single_song(url: str, process: psutil.Process, output_path: str) ->
     except Exception as e:
         print(f"Error converting audio for {video_title}: {e}")
         logging.error(f"Conversion error for {video_title}: {e}")
+        raise  # Let the caller know it failed, otherwise "Success" is printed below
     finally:
         # 3. Clean up the temporary file
         if os.path.exists(temp_file):
@@ -156,6 +158,8 @@ def download_single_song(url: str, process: psutil.Process, output_path: str) ->
     msg = f"Success '{shorten_song_name(song_name=video_title)}' downloaded & converted in {duration:.2f}s | Memory usage - {memory_usage:.2f} MB"
     logging.info(msg)
     print(msg)
+    return "downloaded"
+
 
 def main():
     args = parse_arguments()
@@ -163,7 +167,11 @@ def main():
 
     # Read urls from a playlist if one was given, otherwise from a file
     if args.playlist:
-        cleaned_urls = get_playlist_urls(args.playlist)
+        try:
+            cleaned_urls = get_playlist_urls(args.playlist)
+        except ValueError as e:
+            print(f"Error: {e}")
+            raise SystemExit(1)
     else:
         cleaned_urls = load_urls(args.file)
 
