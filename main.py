@@ -1,7 +1,8 @@
 import argparse
+from urllib.error import URLError
 
 from pytube.exceptions import RegexMatchError
-from pytubefix import YouTube
+from pytubefix import YouTube, Playlist
 import logging
 import psutil
 import os
@@ -33,6 +34,12 @@ def parse_arguments():
         type=str,
         default="songs_to_download.txt",
         help="Path to the text file containing YouTube URLs (default: songs_to_download.txt)"
+    )
+
+    parser.add_argument(
+        "-p", "--playlist",
+        type=str,
+        help="YouTube playlist link to download (used instead of --file)"
     )
 
     parser.add_argument(
@@ -74,6 +81,30 @@ def check_if_song_is_downloaded(song_name: str, output_path: str) -> bool:
     if os.path.exists(f"{output_path}/{song_name}.mp3"):
         return True
     return False
+
+
+def get_playlist_urls(url: str) -> list:
+    """Returns the URL of every song in a YouTube playlist"""
+    playlist = Playlist(url)
+
+    try:
+        playlist_id = playlist.playlist_id
+    except KeyError:
+        # The link has no "list=" part, so it isn't a playlist
+        print(f"Error: '{url}' is not a playlist link (it has no 'list=' in it).")
+        raise SystemExit(1)
+
+    try:
+        urls = list(playlist.video_urls)
+    except URLError as e:
+        print(f"Error: could not load playlist '{playlist_id}': {e}")
+        raise SystemExit(1)
+
+    if len(urls) == 0:
+        print("No songs found. The playlist may be empty, private, or an auto-generated radio mix.")
+        raise SystemExit(1)
+
+    return urls
 
 
 def download_single_song(url: str, process: psutil.Process, output_path: str) -> None:
@@ -130,8 +161,11 @@ def main():
     args = parse_arguments()
     overall_start = time.perf_counter()
 
-    # Read urls from a file
-    cleaned_urls = load_urls(args.file)
+    # Read urls from a playlist if one was given, otherwise from a file
+    if args.playlist:
+        cleaned_urls = get_playlist_urls(args.playlist)
+    else:
+        cleaned_urls = load_urls(args.file)
 
     # Initialize metrics
     process = psutil.Process(os.getpid())
