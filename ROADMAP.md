@@ -81,7 +81,24 @@ Work through them in order, one branch and PR per task.
 
 ---
 
-## Phase 5: Concurrency ⚡
+## Phase 5: Simple UI 🖥️
+
+Needs file name sanitizing (Phase 1), result objects (Phase 2) and playlist support (Phase 4).
+
+- [ ] Add a local Streamlit app in its own `app.py` that imports the existing functions, so the CLI keeps working
+- [ ] Paste a playlist link and list its songs
+- [ ] Checkboxes to pick which songs to download
+- [ ] Choose the output folder
+- [ ] Progress bar plus a per-song status (`OK`, `SKIPPED`, `FAILED`)
+- [ ] Clear messages for private playlists, radio mixes (`list=RD…`) and single-video links
+- [ ] Show thumbnails in the song list
+
+**You'll learn:** separating UI from logic, Streamlit's rerun model, `st.session_state`.
+**Done when:** you can paste a playlist link, tick some songs and get MP3s in your folder without touching the terminal after launch.
+
+---
+
+## Phase 6: Concurrency ⚡
 
 - [ ] Parallel downloads with `ThreadPoolExecutor` + `as_completed`
 - [ ] Measure: compare threads with `ProcessPoolExecutor` for the ffmpeg conversion step (use the existing timing/memory logging)
@@ -94,7 +111,7 @@ Work through them in order, one branch and PR per task.
 
 ---
 
-## Phase 6: Packaging 📦
+## Phase 7: Packaging 📦
 
 - [ ] `pyproject.toml` with a `src/` layout
 - [ ] Console-script entry point so `ytmp3 -f list.txt` works from anywhere after `pip install -e .`
